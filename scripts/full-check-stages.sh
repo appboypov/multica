@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs inside the full-check container that scripts/full-check.sh starts.
+# Runs the stages of the full check that scripts/full-check.sh starts.
 #
-# Usage: full-check-container.sh [changed-file ...]
+# Usage: full-check-stages.sh [changed-file ...]
 #
 # The arguments are the repo-relative files the checkout changes against
 # origin/main. Unit tests run when they import a changed file or read it as a
@@ -29,7 +29,7 @@ set -m # each stage runs in its own process group, so its end stops what it left
 
 : "${TURBO_API:?}" "${TURBO_TOKEN:?}" "${TURBO_TEAM:?}"
 BUDGET_SEC=${BUDGET_SEC:-600}
-PGBIN=/usr/lib/postgresql/17/bin
+PGBIN=/opt/homebrew/opt/postgresql@17/bin
 CHANGED=("$@")
 START=$SECONDS
 
@@ -41,11 +41,8 @@ cleanup() {
 trap cleanup EXIT
 
 export DO_NOT_TRACK=1 NEXT_TELEMETRY_DISABLED=1 TURBO_TELEMETRY_DISABLED=1
-export PLAYWRIGHT_BROWSERS_PATH=/home/crabbox/.cache/ms-playwright COREPACK_HOME=/usr/local/share/corepack
-# The image holds the pnpm store and Go modules of the lockfiles.
-export npm_config_store_dir=/home/crabbox/.cache/pnpm-store GOMODCACHE=/home/crabbox/.cache/go-mod
-# Turbo runs up to six test packages at once on six CPUs, so each Vitest run
-# takes three workers instead of one per CPU.
+# Turbo runs up to six test packages at once, so each Vitest run takes three
+# workers instead of one per CPU.
 export VITEST_MAX_WORKERS=3
 
 RESULTS=()

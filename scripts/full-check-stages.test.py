@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise selective unit tests and startup failures with real Vitest and PostgreSQL.
 
-Run inside the full-check image: python3 scripts/full-check-container.test.py
+Run from the checkout: python3 scripts/full-check-stages.test.py
 Install workspace dependencies first. Pass "unit" for only file-input selection.
 """
 
@@ -84,7 +84,7 @@ exit 0
         spec = next((ROOT / "e2e").glob("*.spec.ts")).relative_to(ROOT)
         start = time.monotonic()
         result = subprocess.run(
-            ["bash", "scripts/full-check-container.sh", str(spec)],
+            ["bash", "scripts/full-check-stages.sh", str(spec)],
             cwd=ROOT,
             env=env,
             stdout=subprocess.PIPE,
@@ -136,8 +136,8 @@ def run_file_input_cases():
     with tempfile.TemporaryDirectory(prefix="full-check-file-input-test.") as tmp:
         fixture = Path(tmp)
         (fixture / "scripts").mkdir()
-        (fixture / "scripts/full-check-container.sh").write_bytes(
-            (ROOT / "scripts/full-check-container.sh").read_bytes()
+        (fixture / "scripts/full-check-stages.sh").write_bytes(
+            (ROOT / "scripts/full-check-stages.sh").read_bytes()
         )
         # These are only hashed by the unrelated Go stage.
         (fixture / "server").mkdir()
@@ -214,7 +214,7 @@ exit 0
             else:
                 source.write_text(state)
             result = subprocess.run(
-                ["bash", "scripts/full-check-container.sh", changed],
+                ["bash", "scripts/full-check-stages.sh", changed],
                 cwd=fixture, env=env, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90,
             )
