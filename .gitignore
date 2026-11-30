@@ -71,6 +71,5 @@ data/
 __pycache__/
 *.pyc
 
-# Crabbox run captures and Go/LLVM coverage output
-.crabbox/
+# Go/LLVM coverage output
 default.profraw

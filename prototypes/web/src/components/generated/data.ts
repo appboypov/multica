@@ -514,7 +514,7 @@ const data = [
            {
             "id": "REBL-103",
             "type": "chore",
-            "title": "Crabbox check analyzes the Dart texts package"
+            "title": "Check analyzes the Dart texts package"
            },
            {
             "id": "REBL-104",

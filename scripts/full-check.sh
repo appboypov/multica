@@ -2,19 +2,16 @@
 # The full check: it runs on the Mac from this checkout on the head of main.
 # No review or release runs it or waits for it.
 #
-# It runs scripts/full-check-container.sh in a single-use local Crabbox
-# container (crabbox-local of our-infra-conventions), with the image that
-# scripts/full-check.Dockerfile describes. Full checks on this Mac queue behind
-# each other and share one Turborepo cache server, the multica-turbo-cache
-# container on 127.0.0.1:41230. Unit tests run only for the files this
-# checkout changes against origin/main, so on main every unit test runs.
-# .crabbox.yaml keeps node_modules, .env and .env.worktree out of the container.
+# It runs scripts/full-check-stages.sh straight in this checkout. Full checks
+# on this Mac queue behind each other and share one Turborepo cache server,
+# the multica-turbo-cache container on 127.0.0.1:41230. Unit tests run only
+# for the files this checkout changes against origin/main, so on main every
+# unit test runs.
 set -euo pipefail
 
 STATE="$HOME/.local/state/multica-full-check"
 CACHE_CONTAINER=multica-turbo-cache
 CACHE_PORT=41230
-CRABBOX_LOCAL=${CRABBOX_LOCAL:-$HOME/.agents/skills/our-infra-conventions/scripts/crabbox-local}
 
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
@@ -32,7 +29,7 @@ if [ -z "${MULTICA_FULL_CHECK_QUEUED:-}" ]; then
 fi
 
 git fetch -q origin
-# Crabbox syncs the working tree with its untracked files, so their changes count too.
+# The check runs on the working tree with its untracked files, so their changes count too.
 CHANGED=()
 while IFS= read -r f; do CHANGED+=("$f"); done < <(
   git diff --name-only "$(git merge-base origin/main HEAD)"
@@ -48,14 +45,6 @@ if ! docker container inspect "$CACHE_CONTAINER" >/dev/null 2>&1; then
 fi
 docker start "$CACHE_CONTAINER" >/dev/null
 
-IMAGE_INPUTS=(scripts/full-check.Dockerfile pnpm-lock.yaml pnpm-workspace.yaml .npmrc server/go.mod server/go.sum)
-IMAGE="multica-full-check:$(cat "${IMAGE_INPUTS[@]}" | shasum -a 256 | cut -c1-12)"
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  docker image inspect crabbox-local:1 >/dev/null 2>&1 || "$CRABBOX_LOCAL" build-image
-  tar -c "${IMAGE_INPUTS[@]}" | docker build -t "$IMAGE" -f scripts/full-check.Dockerfile -
-fi
-
 echo "full-check: $(git rev-parse --short HEAD), ${#CHANGED[@]} changed files against origin/main"
-exec "$CRABBOX_LOCAL" run --image "$(docker image inspect -f '{{.Id}}' "$IMAGE")" --cpus 6 --memory 12g --reason isolated -- \
-  env TURBO_API="http://host.docker.internal:$CACHE_PORT" TURBO_TEAM=multica TURBO_TOKEN="$TOKEN" \
-  bash scripts/full-check-container.sh ${CHANGED[@]+"${CHANGED[@]}"}
+exec env TURBO_API="http://127.0.0.1:$CACHE_PORT" TURBO_TEAM=multica TURBO_TOKEN="$TOKEN" \
+  bash scripts/full-check-stages.sh ${CHANGED[@]+"${CHANGED[@]}"}
